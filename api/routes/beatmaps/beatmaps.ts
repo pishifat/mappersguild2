@@ -7,9 +7,9 @@ import { LogModel } from '../../models/log';
 import { UserModel } from '../../models/user';
 import { LogCategory } from '../../../interfaces/log';
 import { User } from '../../../interfaces/user';
-import { isLoggedIn, isBn } from '../../helpers/middlewares';
+import { isLoggedIn, isBn, isValidUrl } from '../../helpers/middlewares';
 import { findMissionPoints, findNominatorPoints, findQuestPoints, findTaskPoints, getLengthNerf, getQuestBonus, taskPointsPopulate } from '../../helpers/points';
-import { defaultErrorMessage, findBeatmapsetId, getLongestBeatmapLength } from '../../helpers/helpers';
+import { defaultErrorMessage, findBeatmapsetId, getLongestBeatmapLength, hasDuplicateBeatmapLink, setBeatmapOsuInfo } from '../../helpers/helpers';
 import { getClientCredentialsGrant, getBeatmapsetV2Info, isOsuResponseError } from '../../helpers/osuApi';
 import { isValidBeatmap } from './middlewares';
 
@@ -127,7 +127,7 @@ beatmapsRouter.get('/search', async (req, res) => {
 });
 
 /* POST create new map */
-beatmapsRouter.post('/create', async (req, res) => {
+beatmapsRouter.post('/create', isValidUrl, async (req, res) => {
     // quick validation
     if (!req.body.song) {
         return res.json({ error: 'Missing song!' });
@@ -154,6 +154,12 @@ beatmapsRouter.post('/create', async (req, res) => {
 
     if (hitsoundTask && req.body.mode == 'taiko') {
         return res.json({ error: '"Hitsounds" are not applicable to osu!taiko' });
+    }
+
+    const url = req.body.url;
+
+    if (await hasDuplicateBeatmapLink(url, req.session?.mongoId)) {
+        return res.json({ error: 'You already have a map with this link!' });
     }
     // validation done
 
@@ -184,6 +190,7 @@ beatmapsRouter.post('/create', async (req, res) => {
     newBeatmap.song = req.body.song;
     newBeatmap.mode = req.body.mode;
     newBeatmap.status = BeatmapStatus.WIP;
+    if (url) newBeatmap.url = url;
     await newBeatmap.save();
 
     if (!newBeatmap) {
@@ -202,6 +209,8 @@ beatmapsRouter.post('/create', async (req, res) => {
         `created new map "${b.song.artist} - ${b.song.title}"`,
         LogCategory.Beatmap
     );
+
+    await setBeatmapOsuInfo(b, url);
 });
 
 /* POST validate users from user input */

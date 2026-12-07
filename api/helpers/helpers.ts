@@ -2,10 +2,10 @@ import { Party } from '../../interfaces/party';
 import { Quest } from '../../interfaces/quest';
 import { Mission } from '../../interfaces/mission';
 import { User } from '../../interfaces/user';
-import { OsuAuthResponse, getDiscussions, isOsuResponseError } from './osuApi';
+import { OsuAuthResponse, getDiscussions, isOsuResponseError, getClientCredentialsGrant, getBeatmapsetV2Info } from './osuApi';
 import { webhookPost, webhookColors } from './discordApi';
 import { BeatmapStatus } from '../../interfaces/beatmap/beatmap';
-import { BeatmapModel } from '../models/beatmap/beatmap';
+import { BeatmapModel, Beatmap } from '../models/beatmap/beatmap';
 import { updateUserPoints } from './points';
 import { FeaturedArtistModel } from '../models/featuredArtist';
 import { FeaturedSong } from '../../interfaces/featuredSong';
@@ -24,6 +24,42 @@ export function findBeatmapsetId(url: string): number {
     }
 
     return parseInt(bmId, 10);
+}
+
+export async function hasDuplicateBeatmapLink(url: string, hostId: any, excludeBeatmapId?: any): Promise<boolean> {
+    if (!url || url.indexOf('osu.ppy.sh/beatmapsets/') === -1) return false;
+
+    const osuId = findBeatmapsetId(url);
+
+    const query: any = {
+        host: hostId,
+        url: { $exists: true },
+    };
+
+    if (excludeBeatmapId) query._id = { $ne: excludeBeatmapId };
+
+    const hostBeatmaps = await BeatmapModel
+        .find(query)
+        .select('url');
+
+    return hostBeatmaps.some(hb => hb.url && findBeatmapsetId(hb.url) === osuId);
+}
+
+export async function setBeatmapOsuInfo(beatmap: Beatmap, url: string): Promise<void> {
+    if (!url || url.indexOf('osu.ppy.sh/beatmapsets/') === -1) return;
+
+    const response = await getClientCredentialsGrant();
+
+    if (isOsuResponseError(response)) return;
+
+    const bmInfo = await getBeatmapsetV2Info(response.access_token, findBeatmapsetId(url));
+
+    if (!isOsuResponseError(bmInfo)) {
+        beatmap.submissionDate = new Date(bmInfo.submitted_date);
+        beatmap.favorites = bmInfo.favourite_count;
+        beatmap.playCount = bmInfo.play_count;
+        await beatmap.save();
+    }
 }
 
 export function findBeatmapsetStatus(osuStatus): string {

@@ -17,7 +17,15 @@
                 </div>
                 <div class="small ms-3 text-secondary">
                     <a v-if="beatmap.quest" :href="`/quests?id=${beatmap.quest.id}`">{{ beatmap.quest.name }}</a>
-                    <a v-else-if="beatmap.mission" :href="`/missions?id=${beatmap.mission.id}`">{{ beatmap.mission.name }}</a>
+                    <template v-else-if="beatmap.mission">
+                        <a :href="`/missions?id=${beatmap.mission.id}`">{{ beatmap.mission.name }}</a>
+                        <span v-if="isWinner" class="text-success ms-1" :class="{ 'opacity-75': beatmap.isLame }">
+                            {{ beatmap.isLame ? '(winner but really lame)' : '(winner)' }}
+                        </span>
+                        <span v-if="isInvalid" class="text-danger ms-1">
+                            (invalid)
+                        </span>
+                    </template>
                     <i v-else>none</i>
                 </div>
             </div>
@@ -99,9 +107,17 @@ export default defineComponent({
             dropdownId: '',
         };
     },
-    computed: mapState([
-        'loggedInUser',
-    ]),
+    computed: {
+        ...mapState([
+            'loggedInUser',
+        ]),
+        isWinner(): boolean {
+            return this.beatmap.mission?.winningBeatmaps?.some(b => b.id == this.beatmap.id) ?? false;
+        },
+        isInvalid(): boolean {
+            return this.beatmap.mission?.invalidBeatmaps?.some(b => b.id == this.beatmap.id) ?? false;
+        },
+    },
     watch: {
         async beatmap (): Promise<void> {
             this.showInput = false;
