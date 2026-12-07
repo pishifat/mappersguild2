@@ -285,6 +285,23 @@
                     </div>
                 </div>
             </div>
+
+            <hr />
+
+            <div class="mb-2">
+                Link
+                <div class="small text-secondary">
+                    Optional. This can be changed later.
+                </div>
+            </div>
+            <div class="input-group input-group-sm mb-3">
+                <input
+                    v-model="url"
+                    class="form-control form-control-sm"
+                    type="text"
+                    placeholder="URL"
+                />
+            </div>
         </div>
 
         <button type="submit" class="btn btn-outline-success w-100" @click="saveNewMap($event)">
@@ -349,6 +366,7 @@ export default defineComponent({
             newTaskName: '',
             newTaskMapper: '',
             tempTasks: [] as any,
+            url: '',
         };
     },
     computed: {
@@ -514,6 +532,7 @@ export default defineComponent({
                 tasks: this.tempTasks,
                 tasksLocked: this.checkedLocks,
                 mode: this.selectedMode,
+                url: this.url,
             }, e);
 
             if (!this.$http.isError(beatmap)) {

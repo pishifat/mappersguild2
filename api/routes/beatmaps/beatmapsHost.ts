@@ -6,8 +6,7 @@ import { TaskName, TaskStatus } from '../../../interfaces/beatmap/task';
 import { LogModel } from '../../models/log';
 import { LogCategory } from '../../../interfaces/log';
 import { isLoggedIn, isValidUrl } from '../../helpers/middlewares';
-import { findBeatmapsetId } from '../../helpers/helpers';
-import { getBeatmapsetV2Info, getClientCredentialsGrant, isOsuResponseError } from '../../helpers/osuApi';
+import { hasDuplicateBeatmapLink, setBeatmapOsuInfo } from '../../helpers/helpers';
 import { isBeatmapHost, isValidBeatmap } from './middlewares';
 import { UserModel } from '../../models/user';
 import { QuestModel } from '../../models/quest';
@@ -215,20 +214,8 @@ beatmapsHostRouter.post('/:id/setLink', isValidBeatmap, isBeatmapHost, isValidUr
     const url = req.body.url;
     let b: Beatmap = res.locals.beatmap;
 
-    if (url && url.indexOf('osu.ppy.sh/beatmapsets/') > -1) {
-        const osuId = findBeatmapsetId(url);
-
-        const hostBeatmaps = await BeatmapModel
-            .find({
-                _id: { $ne: b._id },
-                host: b.host._id,
-                url: { $exists: true },
-            })
-            .select('url');
-
-        if (hostBeatmaps.some(hb => hb.url && findBeatmapsetId(hb.url) === osuId)) {
-            return res.json({ error: 'You already have a map with this link!' });
-        }
+    if (await hasDuplicateBeatmapLink(url, b.host._id, b._id)) {
+        return res.json({ error: 'You already have a map with this link!' });
     }
 
     b.url = url;
@@ -248,23 +235,7 @@ beatmapsHostRouter.post('/:id/setLink', isValidBeatmap, isBeatmapHost, isValidUr
     );
 
     // set submissionDate (not needed on beatmaps page and it takes extra time, so it's done after return)
-    const response = await getClientCredentialsGrant();
-
-    if (!isOsuResponseError(response)) {
-        const token = response.access_token;
-
-        if (url.indexOf('osu.ppy.sh/beatmapsets/') > -1) {
-            const osuId = findBeatmapsetId(url);
-            const bmInfo = await getBeatmapsetV2Info(token, osuId);
-
-            if (!isOsuResponseError(bmInfo)) {
-                b.submissionDate = new Date(bmInfo.submitted_date);
-                b.favorites = bmInfo.favourite_count;
-                b.playCount = bmInfo.play_count;
-                await b.save();
-            }
-        }
-    }
+    await setBeatmapOsuInfo(b, url);
 });
 
 /* POST locks task from extended view. */
