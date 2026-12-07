@@ -2,6 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.defaultErrorMessage = void 0;
 exports.findBeatmapsetId = findBeatmapsetId;
+exports.hasDuplicateBeatmapLink = hasDuplicateBeatmapLink;
+exports.setBeatmapOsuInfo = setBeatmapOsuInfo;
 exports.findBeatmapsetStatus = findBeatmapsetStatus;
 exports.getRankFromPoints = getRankFromPoints;
 exports.truncateText = truncateText;
@@ -35,6 +37,35 @@ function findBeatmapsetId(url) {
         bmId = url.slice(indexStart);
     }
     return parseInt(bmId, 10);
+}
+async function hasDuplicateBeatmapLink(url, hostId, excludeBeatmapId) {
+    if (!url || url.indexOf('osu.ppy.sh/beatmapsets/') === -1)
+        return false;
+    const osuId = findBeatmapsetId(url);
+    const query = {
+        host: hostId,
+        url: { $exists: true },
+    };
+    if (excludeBeatmapId)
+        query._id = { $ne: excludeBeatmapId };
+    const hostBeatmaps = await beatmap_2.BeatmapModel
+        .find(query)
+        .select('url');
+    return hostBeatmaps.some(hb => hb.url && findBeatmapsetId(hb.url) === osuId);
+}
+async function setBeatmapOsuInfo(beatmap, url) {
+    if (!url || url.indexOf('osu.ppy.sh/beatmapsets/') === -1)
+        return;
+    const response = await (0, osuApi_1.getClientCredentialsGrant)();
+    if ((0, osuApi_1.isOsuResponseError)(response))
+        return;
+    const bmInfo = await (0, osuApi_1.getBeatmapsetV2Info)(response.access_token, findBeatmapsetId(url));
+    if (!(0, osuApi_1.isOsuResponseError)(bmInfo)) {
+        beatmap.submissionDate = new Date(bmInfo.submitted_date);
+        beatmap.favorites = bmInfo.favourite_count;
+        beatmap.playCount = bmInfo.play_count;
+        await beatmap.save();
+    }
 }
 function findBeatmapsetStatus(osuStatus) {
     let status = '';

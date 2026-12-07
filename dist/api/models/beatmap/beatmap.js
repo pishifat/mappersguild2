@@ -73,7 +73,14 @@ const queryHelpers = {
             { path: 'bns', select: '_id osuId username' },
             { path: 'modders', select: '_id osuId username' },
             { path: 'quest', select: '_id name art modes deadline isMbc status' },
-            { path: 'mission', select: '_id name tier status closingAnnounced' },
+            {
+                path: 'mission',
+                select: '_id name tier status closingAnnounced winningBeatmaps invalidBeatmaps',
+                populate: [
+                    { path: 'winningBeatmaps', select: '_id' },
+                    { path: 'invalidBeatmaps', select: '_id' },
+                ],
+            },
             { path: 'song', select: 'artist title' },
             {
                 path: 'tasks',

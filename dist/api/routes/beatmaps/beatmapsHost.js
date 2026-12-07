@@ -12,7 +12,6 @@ const log_1 = require("../../models/log");
 const log_2 = require("../../../interfaces/log");
 const middlewares_1 = require("../../helpers/middlewares");
 const helpers_1 = require("../../helpers/helpers");
-const osuApi_1 = require("../../helpers/osuApi");
 const middlewares_2 = require("./middlewares");
 const user_1 = require("../../models/user");
 const quest_1 = require("../../models/quest");
@@ -162,18 +161,8 @@ beatmapsHostRouter.post('/:id/linkMission', middlewares_2.isValidBeatmap, middle
 beatmapsHostRouter.post('/:id/setLink', middlewares_2.isValidBeatmap, middlewares_2.isBeatmapHost, middlewares_1.isValidUrl, async (req, res) => {
     const url = req.body.url;
     let b = res.locals.beatmap;
-    if (url && url.indexOf('osu.ppy.sh/beatmapsets/') > -1) {
-        const osuId = (0, helpers_1.findBeatmapsetId)(url);
-        const hostBeatmaps = await beatmap_1.BeatmapModel
-            .find({
-            _id: { $ne: b._id },
-            host: b.host._id,
-            url: { $exists: true },
-        })
-            .select('url');
-        if (hostBeatmaps.some(hb => hb.url && (0, helpers_1.findBeatmapsetId)(hb.url) === osuId)) {
-            return res.json({ error: 'You already have a map with this link!' });
-        }
+    if (await (0, helpers_1.hasDuplicateBeatmapLink)(url, b.host._id, b._id)) {
+        return res.json({ error: 'You already have a map with this link!' });
     }
     b.url = url;
     await b.save();
@@ -184,20 +173,7 @@ beatmapsHostRouter.post('/:id/setLink', middlewares_2.isValidBeatmap, middleware
     res.json(b);
     log_1.LogModel.generate(req.session?.mongoId, `edited link on "${b.song.artist} - ${b.song.title}"`, log_2.LogCategory.Beatmap);
     // set submissionDate (not needed on beatmaps page and it takes extra time, so it's done after return)
-    const response = await (0, osuApi_1.getClientCredentialsGrant)();
-    if (!(0, osuApi_1.isOsuResponseError)(response)) {
-        const token = response.access_token;
-        if (url.indexOf('osu.ppy.sh/beatmapsets/') > -1) {
-            const osuId = (0, helpers_1.findBeatmapsetId)(url);
-            const bmInfo = await (0, osuApi_1.getBeatmapsetV2Info)(token, osuId);
-            if (!(0, osuApi_1.isOsuResponseError)(bmInfo)) {
-                b.submissionDate = new Date(bmInfo.submitted_date);
-                b.favorites = bmInfo.favourite_count;
-                b.playCount = bmInfo.play_count;
-                await b.save();
-            }
-        }
-    }
+    await (0, helpers_1.setBeatmapOsuInfo)(b, url);
 });
 /* POST locks task from extended view. */
 beatmapsHostRouter.post('/:id/lockTask', middlewares_2.isValidBeatmap, middlewares_2.isBeatmapHost, async (req, res) => {

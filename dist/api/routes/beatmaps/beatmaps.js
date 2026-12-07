@@ -112,7 +112,7 @@ beatmapsRouter.get('/search', async (req, res) => {
     res.json({ allBeatmaps });
 });
 /* POST create new map */
-beatmapsRouter.post('/create', async (req, res) => {
+beatmapsRouter.post('/create', middlewares_1.isValidUrl, async (req, res) => {
     // quick validation
     if (!req.body.song) {
         return res.json({ error: 'Missing song!' });
@@ -133,6 +133,10 @@ beatmapsRouter.post('/create', async (req, res) => {
     const hitsoundTask = req.body.tasks.find(t => t.name == 'Hitsounds');
     if (hitsoundTask && req.body.mode == 'taiko') {
         return res.json({ error: '"Hitsounds" are not applicable to osu!taiko' });
+    }
+    const url = req.body.url;
+    if (await (0, helpers_1.hasDuplicateBeatmapLink)(url, req.session?.mongoId)) {
+        return res.json({ error: 'You already have a map with this link!' });
     }
     // validation done
     const tasks = req.body.tasks;
@@ -157,6 +161,8 @@ beatmapsRouter.post('/create', async (req, res) => {
     newBeatmap.song = req.body.song;
     newBeatmap.mode = req.body.mode;
     newBeatmap.status = beatmap_2.BeatmapStatus.WIP;
+    if (url)
+        newBeatmap.url = url;
     await newBeatmap.save();
     if (!newBeatmap) {
         return res.json(helpers_1.defaultErrorMessage);
@@ -167,6 +173,7 @@ beatmapsRouter.post('/create', async (req, res) => {
         .orFail();
     res.json(b);
     log_1.LogModel.generate(req.session?.mongoId, `created new map "${b.song.artist} - ${b.song.title}"`, log_2.LogCategory.Beatmap);
+    await (0, helpers_1.setBeatmapOsuInfo)(b, url);
 });
 /* POST validate users from user input */
 beatmapsRouter.get('/validateUsers/:userInput', async (req, res) => {
