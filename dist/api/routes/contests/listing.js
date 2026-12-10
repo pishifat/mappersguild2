@@ -916,7 +916,7 @@ function calculateContestScores(contest) {
                 const j = usersScores[i].judgingSum.findIndex(j => j.judgeId === judgeId);
                 if (j !== -1) {
                     // S* = S - S(avg) / SD
-                    const stdScore = (usersScores[i].judgingSum[j].sum - judgeAvg) / judgeSd;
+                    const stdScore = judgeSd ? (usersScores[i].judgingSum[j].sum - judgeAvg) / judgeSd : 0;
                     usersScores[i].standardizedFinalScore += stdScore;
                     usersScores[i].judgingSum[j].standardized = stdScore;
                     judgeStdSum += stdScore || 0;
