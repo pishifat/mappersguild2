@@ -345,13 +345,6 @@ adminMissionsRouter.post('/:id/toggleIsShowcaseMission', async (req, res) => {
     res.json(req.body.isShowcaseMission);
 });
 
-/* POST toggle hasLameWinners */
-adminMissionsRouter.post('/:id/toggleHasLameWinners', async (req, res) => {
-    await MissionModel.findByIdAndUpdate(req.params.id, { hasLameWinners: req.body.hasLameWinners }).orFail();
-
-    res.json(req.body.hasLameWinners);
-});
-
 /* POST toggle isArtistShowcase */
 adminMissionsRouter.post('/:id/toggleIsArtistShowcase', async (req, res) => {
     await MissionModel.findByIdAndUpdate(req.params.id, { isArtistShowcase: req.body.isArtistShowcase }).orFail();
@@ -569,11 +562,17 @@ adminMissionsRouter.post('/:missionId/:beatmapId/toggleInvalidBeatmap', async (r
     res.json(updatedMission.invalidBeatmaps);
 });
 
-/* POST toggle isLame for a winning beatmap */
-adminMissionsRouter.post('/:missionId/:beatmapId/toggleIsLame', async (req, res) => {
-    const beatmap = await BeatmapModel.findByIdAndUpdate(req.params.beatmapId, { isLame: !req.body.isLame }).orFail();
+/* POST toggle isMomentumTeamBeatmap for a winning beatmap */
+adminMissionsRouter.post('/:missionId/:beatmapId/toggleIsMomentumTeamBeatmap', async (req, res) => {
+    let beatmap = await BeatmapModel.findById(req.params.beatmapId).defaultPopulate().orFail();
 
-    res.json(beatmap.isLame);
+    if (beatmap.host.momentumTeamRole) {
+        beatmap = await BeatmapModel.findByIdAndUpdate(req.params.beatmapId, { isMomentumTeamBeatmap: !req.body.isMomentumTeamBeatmap }).orFail();
+    } else {
+        return res.json({ error: 'User has no TEAM ROLE' });
+    }
+
+    res.json(beatmap.isMomentumTeamBeatmap);
 });
 
 /* POST toggle isQuestTrailblazer for a user */

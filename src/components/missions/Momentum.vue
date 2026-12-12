@@ -4,7 +4,7 @@
             <div class="input-group input-group-sm w-50 mb-2">
                 <input
                     v-model="userInput"
-                    maxlength="15"
+                    maxlength="17"
                     class="form-control form-control-sm"
                     autocomplete="off"
                     placeholder="..."
@@ -71,7 +71,7 @@
                         <ol style="margin: 0">
                             <li><b>{{ mission.momentumSecretUsers.length }} users</b> know how to increase MOMENTUM.</li>
                             <li><b>{{ starterRoleCount || '...' }} users</b> have STARTER ROLES.</li>
-                            <li><b>{{ mission.winningBeatmaps.length }} users</b> are eligible for an UNAVAILABLE venture.</li>
+                            <li><b>{{ mission.winningBeatmaps.length }} users</b> are eligible for TEAM ROLES.</li>
                         </ol></code>
 
                     <code v-else class="d-block">Status: <user-link-list :users="mission.momentumSecretUsers" use-grammar /> {{ mission.momentumSecretUsers.length > 1 ? 'know' : 'knows' }} how to increase MOMENTUM.</code>

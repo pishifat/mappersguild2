@@ -17,7 +17,7 @@ import { FeaturedArtistModel } from '../models/featuredArtist';
 import { FeaturedSongModel } from '../models/featuredSong';
 import { devWebhookPost, webhookColors } from '../helpers/discordApi';
 import { updateUserPoints } from '../helpers/points';
-import { findTemperature } from '../helpers/momentumHelpers';
+import { findTemperature, findBalanceRankedCounts, findLocaleStats, findRestraintRanked, findDiversityRanked, findTotalStars, hasPrerequisite } from '../helpers/momentumHelpers';
 
 const missionsRouter = express.Router();
 
@@ -50,10 +50,10 @@ missionsRouter.get('/relevantInfo', async (req, res) => {
                 { path: 'momentumSecretUsers', select: 'username osuId' },
                 {
                     path: 'associatedMaps',
-                    select: 'song host status url createdAt rankedDate isLame',
+                    select: 'song host status url createdAt rankedDate isMomentumTeamBeatmap',
                     populate: {
                         path: 'song host',
-                        select: 'artist title username osuId',
+                        select: 'artist title username osuId momentumStarterRole momentumTeamRole',
                     },
                 },
                 {
@@ -873,9 +873,11 @@ missionsRouter.post('/removeSongShowcaseMapper/:artistId/:songId', async (req, r
 
 /* POST submit secret for momentum priority quest */
 missionsRouter.post('/:missionId/submitSecret', async (req, res) => {
-    const userInput: string = (req.body.userInput || '').toLowerCase();
+    const userInput: string = (req.body.userInput || '').toLowerCase().trim();
     const user: User = await UserModel.findById(req.session.mongoId).orFail();
     const userRole = user.momentumStarterRole;
+    let userTeamRole = user.momentumTeamRole;
+    let mission = await MissionModel.findById(req.params.missionId).defaultPopulate().orFail();
 
     devWebhookPost([{
         author: {
@@ -884,12 +886,60 @@ missionsRouter.post('/:missionId/submitSecret', async (req, res) => {
             icon_url: `https://a.ppy.sh/${user.osuId}`,
         },
         color: webhookColors.lightRed,
-        description: `input: **${req.body.userInput || ''}**\n${userRole ? 'role: **' + userRole + '**' : ''}`,
+        description: `input: **${req.body.userInput || ''}**\n${userRole ? 'role: **' + userRole + '**' : ''}\n${userTeamRole ? 'team role: **' + userTeamRole + '**' : ''}`,
     }]);
 
+    // for output text
     const matchedSecret = momentum.secrets.find(entry => entry.keys.some(key => key.toLowerCase() === userInput));
 
-    if (matchedSecret?.action === 'insider') {
+    if (!matchedSecret || (matchedSecret.hasPrerequisite && !hasPrerequisite(user))) {
+        const updatedUser = await UserModel.findByIdAndUpdate(req.session.mongoId, { $inc: { secretsAttempted: 1 } }).orFail();
+
+        if (updatedUser.secretsAttempted >= 100) {
+            return res.json({ text: 'Permission denied. Too many attempts.', type: 'danger' });
+        }
+
+        if (updatedUser.secretsAttempted >= 90) {
+            return res.json({ text: `Permission denied. ${100 - updatedUser.secretsAttempted} attempts remaining today.`, type: 'danger' });
+        }
+
+        return res.json({ text: 'Permission denied.', type: 'danger' });
+    }
+
+    const requiresMatchingRole = matchedSecret.matchUserRole === true;
+    const requiresUserRole = matchedSecret.text.includes('{{userRole}}');
+
+    if (requiresUserRole && !userRole) {
+        return res.json({
+            text: 'Invalid clearance.',
+            secretText: 'You have no STARTER ROLE. You can earn one by completing a different priority quest. WINNERS are marked in the first week of each month. If MOMENTUM increases before then, it will be too late.',
+            type: 'warning',
+        });
+    }
+
+    if (requiresMatchingRole && userRole !== userInput) {
+        return res.json({
+            text: 'Invalid clearance.',
+            secretText: 'Not your STARTER ROLE.',
+            type: 'warning',
+        });
+    }
+
+    // check if user completed starter role
+    const completedStarterRole = mission.winningBeatmaps.some(beatmap => beatmap.host.id === user.id && beatmap.isMomentumTeamBeatmap !== true);
+    const requiresCompletedStarterRole = matchedSecret.requiresCompletedStarterRole === true;
+    const bypass = [16039064, 35619347, 29847781].includes(req.session.osuId!); // you already know why...
+
+    if (!bypass && requiresCompletedStarterRole && !completedStarterRole) {
+        return res.json({
+            text: 'Invalid clearance.',
+            secretText: 'Fulfill a STARTER ROLE first.',
+            type: 'warning',
+        });
+    }
+
+    // insider action
+    if (matchedSecret.action === 'insider') {
         const hasInsiderRole = ['insider', 'duplicator'].includes(userRole);
 
         if (!hasInsiderRole) {
@@ -902,73 +952,62 @@ missionsRouter.post('/:missionId/submitSecret', async (req, res) => {
 
         user.isConfirmedInsider = true;
         await user.save();
-
-        return res.json({
-            text: 'Permission granted.',
-            secretText: matchedSecret.text,
-            type: 'success',
-            action: 'insider',
-        });
     }
 
-    if (matchedSecret?.action === 'reveal') {
-        const roleDescription = userRole ? momentum.roleDescriptions[userRole] : undefined;
-        const requiresUserRole = matchedSecret.text.includes('{{userRole}}');
-        const requiresMatchingRole = matchedSecret.matchUserRole === true;
+    // select (team) action. requires requiresCompletedStarterRole (returns earlier if false)
+    if (matchedSecret.action === 'select') {
+        const hasWinningTeamBeatmap = mission.winningBeatmaps.some(beatmap => beatmap.host.id === user.id && beatmap.isMomentumTeamBeatmap === true);
 
-        if (requiresUserRole && !userRole) {
-            return res.json({
-                text: 'Invalid clearance.',
-                secretText: 'You have no role. You can gain a STARTER ROLE by completing a different priority quest. WINNERS are marked in the first week of each month. If MOMENTUM increases before then, it will be too late.',
-                type: 'warning',
-            });
+        if (hasWinningTeamBeatmap) {
+            return res.json({ text: `Permission denied. Your TEAM ${userTeamRole.toUpperCase()} map is already ranked and marked as "winner".`, type: 'danger' });
         }
 
-        const roleMatches = !requiresMatchingRole || userRole === userInput;
-
-        const temperature = roleMatches && matchedSecret.text.includes('{{temperature}}') ? await findTemperature('current') : 0;
-        const forecastTemperature = roleMatches && matchedSecret.text.includes('{{forecastTemperature}}') ? await findTemperature('forecast') : 0;
-
-        const secretText = roleMatches
-            ? matchedSecret.text
-                .replace('{{userRole}}', userRole?.toUpperCase() ?? '')
-                .replace('{{roleDescription}}', roleDescription ?? '')
-                .replace('{{currentDate}}', new Date().toISOString().slice(0, 10))
-                .replace('{{temperature}}', temperature.toString())
-                .replace('{{forecastTemperature}}', forecastTemperature.toString())
-            : '';
-
-        if (secretText) {
-            const increaseMomentum = matchedSecret.increaseMomentum === true;
-
-            if (increaseMomentum) {
-                await MissionModel.findByIdAndUpdate(req.params.missionId, { $addToSet: { momentumSecretUsers: user._id } });
-            }
-
-            const mission = increaseMomentum
-                ? await MissionModel.findById(req.params.missionId).defaultPopulate().orFail()
-                : undefined;
-
-            return res.json({
-                text: 'Permission granted.',
-                secretText,
-                type: 'success',
-                mission,
-            });
-        }
+        userTeamRole = userInput.replace('select ', '');
+        await UserModel.findByIdAndUpdate(req.session.mongoId, { momentumTeamRole: userTeamRole }).orFail();
     }
 
-    const updatedUser = await UserModel.findByIdAndUpdate(req.session.mongoId, { $inc: { secretsAttempted: 1 } }, { new: true }).orFail();
+    // increase momentum action
+    const increaseMomentum = matchedSecret.action === 'increaseMomentum';
 
-    if (updatedUser.secretsAttempted >= 100) {
-        return res.json({ text: 'Permission denied. Too many attempts.', type: 'danger' });
+    if (increaseMomentum) {
+        mission = await MissionModel.findByIdAndUpdate(req.params.missionId, { $addToSet: { momentumSecretUsers: user._id } }).defaultPopulate().orFail();
     }
 
-    if (updatedUser.secretsAttempted >= 90) {
-        return res.json({ text: `Permission denied. ${100 - updatedUser.secretsAttempted} attempts remaining today.`, type: 'danger' });
-    }
+    const roleDescription = momentum.roleDescriptions[userRole];
+    const temperature = matchedSecret.text.includes('{{temperature}}') ? await findTemperature('current') : 0;
+    const forecastTemperature = matchedSecret.text.includes('{{forecastTemperature}}') ? await findTemperature('forecast') : 0;
+    const requiresBalanceRankedCounts = ['{{osuRanked}}', '{{taikoRanked}}', '{{catchRanked}}', '{{maniaRanked}}'].some(placeholder => matchedSecret.text.includes(placeholder));
+    const balanceRankedCounts = requiresBalanceRankedCounts ? await findBalanceRankedCounts() : { osu: 0, taiko: 0, catch: 0, mania: 0 };
+    const requiresLocaleStats = ['{{localeRanked}}', '{{localeCountry}}'].some(placeholder => matchedSecret.text.includes(placeholder));
+    const localeStats = requiresLocaleStats ? await findLocaleStats() : { localeRanked: 0, localeCountry: null };
+    const restraintRanked = matchedSecret.text.includes('{{restraintRanked}}') ? await findRestraintRanked() : 0;
+    const diversityRanked = matchedSecret.text.includes('{{diversityRanked}}') ? await findDiversityRanked() : 0;
+    const totalStars = matchedSecret.text.includes('{{totalStars}}') ? await findTotalStars() : 0;
 
-    res.json({ text: 'Permission denied.', type: 'danger' });
+    const secretText = matchedSecret.text
+        .replace('{{userRole}}', userRole?.toUpperCase() ?? '')
+        .replace('{{userTeamRole}}', userTeamRole?.toUpperCase() ?? '???')
+        .replace('{{roleDescription}}', roleDescription ?? '')
+        .replace('{{currentDate}}', new Date().toISOString().slice(0, 10))
+        .replace('{{temperature}}', temperature.toString())
+        .replace('{{forecastTemperature}}', forecastTemperature.toString())
+        .replace('{{osuRanked}}', balanceRankedCounts.osu.toString())
+        .replace('{{taikoRanked}}', balanceRankedCounts.taiko.toString())
+        .replace('{{catchRanked}}', balanceRankedCounts.catch.toString())
+        .replace('{{maniaRanked}}', balanceRankedCounts.mania.toString())
+        .replace('{{localeRanked}}', localeStats.localeRanked.toString())
+        .replace('{{localeCountry}}', localeStats.localeCountry ?? 'TBD country')
+        .replace('{{restraintRanked}}', restraintRanked.toString())
+        .replace('{{diversityRanked}}', diversityRanked.toString())
+        .replace('{{totalStars}}', totalStars.toFixed(2));
+
+    res.json({
+        text: 'Permission granted.',
+        secretText,
+        type: 'success',
+        action: matchedSecret.action,
+        mission: increaseMomentum ? mission : null,
+    });
 });
 
 /* GET find songs for momentum priority quest */

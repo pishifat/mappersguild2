@@ -123,6 +123,21 @@
                         </div>
                     </div>
                     <div class="mb-2 small text-secondary">
+                        Current TEAM ROLE: <i>{{ user.momentumTeamRole || '...' }}</i>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col-sm-4">
+                            <button class="btn btn-sm btn-outline-info w-100" @click="addMomentumTeamRole($event)">
+                                {{ user.momentumTeamRole ? 'Re-select' : 'Add' }} TEAM ROLE
+                            </button>
+                        </div>
+                        <div class="col-sm-4">
+                            <button class="btn btn-sm btn-outline-info w-100" @click="removeMomentumTeamRole($event)">
+                                Remove TEAM ROLE
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mb-2 small text-secondary">
                         <b>Classified</b>
                         <table v-if="classifiedMissions.length" class="table table-sm small">
                             <thead>
@@ -417,6 +432,37 @@ export default defineComponent({
                 this.$store.commit('updateMomentumStarterRole', {
                     userId: this.user.id,
                     momentumStarterRole: null,
+                });
+            }
+        },
+        async addMomentumTeamRole(e): Promise<void> {
+            const roles = ['balance', 'locale', 'restraint', 'diversity', 'kilostella'];
+            const momentumTeamRole = roles[Math.floor(Math.random() * roles.length)];
+
+            const res: any = await this.$http.executePost(`/admin/users/${this.user.id}/updateMomentumTeamRole`, { momentumTeamRole }, e);
+
+            if (res) {
+                this.$store.dispatch('updateToastMessages', {
+                    message: `set momentumTeamRole to ${res.momentumTeamRole}`,
+                    type: 'info',
+                });
+                this.$store.commit('updateMomentumTeamRole', {
+                    userId: this.user.id,
+                    momentumTeamRole: res.momentumTeamRole,
+                });
+            }
+        },
+        async removeMomentumTeamRole(e): Promise<void> {
+            const res: any = await this.$http.executePost(`/admin/users/${this.user.id}/updateMomentumTeamRole`, { momentumTeamRole: null }, e);
+
+            if (res) {
+                this.$store.dispatch('updateToastMessages', {
+                    message: `removed momentumTeamRole`,
+                    type: 'info',
+                });
+                this.$store.commit('updateMomentumTeamRole', {
+                    userId: this.user.id,
+                    momentumTeamRole: null,
                 });
             }
         },

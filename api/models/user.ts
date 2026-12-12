@@ -6,6 +6,7 @@ const UserSchema = new Schema({
     osuId: { type: Number, required: true, unique: true },
     username: { type: String, required: true },
     group: { type: String, enum: ['user', 'admin'], default: 'user' },
+    flag: { type: String },
     badge: { type: Number, default: 0 },
     queuedBadge: { type: Number, default: 0 },
     discordId: { type: String },
@@ -50,9 +51,11 @@ const UserSchema = new Schema({
     mentorshipBadge: { type: Number },
     cover: { type: Object },
     previouslyRolledArtists: [{ type: 'ObjectId', ref: 'FeaturedArtist', default: [] }],
+    /* Momentum priority quest */
     secretsAttempted: { type: Number, default: 0 },
     isConfirmedInsider: { type: Boolean, default: false },
     momentumStarterRole: { type: String },
+    momentumTeamRole: { type: String }, // leaves out the "TEAM " part of the role
 }, { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } });
 
 // if this changes, also change it in users route

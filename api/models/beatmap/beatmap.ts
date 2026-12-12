@@ -34,13 +34,14 @@ const BeatmapSchema = new Schema({
     invalidReason: { type: String },
     skipWebhook: { type: Boolean },
     isBundled: { type: Boolean },
-    isLame: { type: Boolean },
+    isMomentumTeamBeatmap: { type: Boolean },
     /* from osu! API */
     length: { type: Number },
     rankedDate: { type: Date },
     submissionDate: { type: Date },
     favorites: { type: Number },
     playCount: { type: Number },
+    totalStars: { type: Number },
 }, { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } });
 
 const queryHelpers = {
@@ -49,7 +50,7 @@ const queryHelpers = {
     },
     defaultPopulate(this: any) {
         return this.populate([
-            { path: 'host', select: '_id osuId username createdAt' },
+            { path: 'host', select: '_id osuId username createdAt momentumStarterRole momentumTeamRole' },
             { path: 'bns', select: '_id osuId username' },
             { path: 'modders', select: '_id osuId username' },
             { path: 'quest', select: '_id name art modes deadline isMbc status' },

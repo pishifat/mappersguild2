@@ -70,6 +70,13 @@ const store: Module<UserState, MainState> = {
                 user.momentumStarterRole = payload.momentumStarterRole;
             }
         },
+        updateMomentumTeamRole (state, payload): void {
+            const user = state.users.find(u => u.id == payload.userId);
+
+            if (user) {
+                user.momentumTeamRole = payload.momentumTeamRole;
+            }
+        },
     },
     getters: {
         normalUsers: (state): Beatmap[] => {

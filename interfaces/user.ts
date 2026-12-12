@@ -25,6 +25,7 @@ export interface User extends Document {
     osuId: number;
     username: string;
     group: UserGroup;
+    flag: string;
     badge: number;
     queuedBadge: number;
     completedQuests: Quest[];
@@ -83,4 +84,5 @@ export interface User extends Document {
     secretsAttempted: number;
     isConfirmedInsider: boolean;
     momentumStarterRole: string;
+    momentumTeamRole: string;
 }

@@ -41,11 +41,12 @@ export interface Beatmap {
     invalidReason: string;
     skipWebhook: boolean;
     isBundled: boolean;
-    isLame: boolean;
+    isMomentumTeamBeatmap: boolean;
     /* from osu! API */
     length: number;
     rankedDate: Date;
     submissionDate: Date;
     favorites: number;
     playCount: number;
+    totalStars: number;
 }

@@ -62,21 +62,21 @@
                         confirm
                     </a>
                 </span>
-                <!-- set winning map as lame -->
-                <span v-if="loggedInUser.group == 'admin' && isAdminPage && mission.hasLameWinners && isWinningBeatmap(map.id)" class="small ms-1">
+                <!-- toggle isMomentumTeamBeatmap -->
+                <span v-if="loggedInUser.group == 'admin' && isAdminPage && mission.name == 'Momentum' && isWinningBeatmap(map.id)" class="small ms-1">
                     <a
                         v-if="confirmLame != map.id"
                         href="#"
                         class="text-success opacity-50"
                         @click.prevent="confirmLame = map.id"
                     >
-                        {{ map.isLame ? 'un-set winner as lame' : 'set winner as lame' }}
+                        {{ map.isMomentumTeamBeatmap ? 'un-set winner as momentumTeamBeatmap' : 'set winner as momentumTeamBeatmap' }}
                     </a>
                     <a
                         v-else
                         :class="processing ? 'opacity-50 pe-none' : 'text-success'"
                         href="#"
-                        @click.prevent="toggleIsLame(map.id, $event)"
+                        @click.prevent="toggleIsMomentumTeamBeatmap(map.id, $event)"
                     >
                         confirm
                     </a>
@@ -101,8 +101,9 @@
                     </a>
                 </span>
                 <!-- publicly display as winner -->
-                <span v-if="!isAdminPage && isWinningBeatmap(map.id)" class="text-success small ms-1" :class="{ 'opacity-75': map.isLame }">
-                    {{ map.isLame ? '(winner but really lame)' : '(winner)' }}
+                <span v-if="!isAdminPage && isWinningBeatmap(map.id)" class="text-success small ms-1">
+                        <span v-if="mission.name == 'Momentum'">{{ map.isMomentumTeamBeatmap ? `(winner for TEAM ${map.host.momentumTeamRole?.toUpperCase()})` : `(winner as ${map.host.momentumStarterRole?.toUpperCase()})` }}</span>
+                        <span v-else>(winner)</span>
                 </span>
                 <span v-if="!isAdminPage && isInvalidBeatmap(map.id)" class="text-danger small">
                     (invalid)
@@ -214,6 +215,8 @@ export default defineComponent({
             return invalidBeatmapIds.includes(beatmapId);
         },
         isDimmedHostMap(index): boolean {
+            if (this.mission.name == 'Momentum') return false;
+
             const list = this.showFullbeatmaps ? this.fullBeatmaps : this.partialBeatmaps;
             const map = list[index];
             const hostMaps = list.filter(m => m.host.id === map.host.id);
@@ -285,19 +288,19 @@ export default defineComponent({
             this.processing = false;
             this.confirmWin = '';
         },
-        async toggleIsLame(beatmapId, e): Promise<void> {
+        async toggleIsMomentumTeamBeatmap(beatmapId, e): Promise<void> {
             this.processing = true;
-            const isLame = await this.$http.executePost<boolean>(`/admin/missions/${this.mission.id}/${beatmapId}/toggleIsLame`, { isLame: this.mission.associatedMaps.find(map => map.id == beatmapId)?.isLame }, e);
+            const isMomentumTeamBeatmap = await this.$http.executePost<boolean>(`/admin/missions/${this.mission.id}/${beatmapId}/toggleIsMomentumTeamBeatmap`, { isMomentumTeamBeatmap: this.mission.associatedMaps.find(map => map.id == beatmapId)?.isMomentumTeamBeatmap }, e);
 
-            if (!this.$http.isError(isLame)) {
+            if (!this.$http.isError(isMomentumTeamBeatmap)) {
                 this.$store.dispatch('updateToastMessages', {
-                    message: `toggled lame winner for beatmap`,
+                    message: `toggled`,
                     type: 'info',
                 });
-                this.$store.commit('updateBeatmapIsLame', {
+                this.$store.commit('updateBeatmapIsMomentumTeamBeatmap', {
                     missionId: this.mission.id,
                     beatmapId,
-                    isLame,
+                    isMomentumTeamBeatmap,
                 });
             }
 

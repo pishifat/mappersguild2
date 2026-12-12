@@ -168,7 +168,7 @@ adminFeaturedArtistsRouter.post('/:id/songs/removeTagFromAll', async (req, res) 
 /* POST add tag to song */
 adminFeaturedArtistsRouter.post('/:id/songs/:songId/addTag', async (req, res) => {
     const song = await FeaturedSongModel
-        .findByIdAndUpdate(req.params.songId, { $addToSet: { tags: req.body.tag } }, { new: true })
+        .findByIdAndUpdate(req.params.songId, { $addToSet: { tags: req.body.tag } })
         .orFail();
 
     res.json(song);
@@ -177,7 +177,7 @@ adminFeaturedArtistsRouter.post('/:id/songs/:songId/addTag', async (req, res) =>
 /* POST remove tag from song */
 adminFeaturedArtistsRouter.post('/:id/songs/:songId/removeTag', async (req, res) => {
     const song = await FeaturedSongModel
-        .findByIdAndUpdate(req.params.songId, { $pull: { tags: req.body.tag } }, { new: true })
+        .findByIdAndUpdate(req.params.songId, { $pull: { tags: req.body.tag } })
         .orFail();
 
     res.json(song);

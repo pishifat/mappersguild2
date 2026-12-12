@@ -19,8 +19,9 @@
                     <a v-if="beatmap.quest" :href="`/quests?id=${beatmap.quest.id}`">{{ beatmap.quest.name }}</a>
                     <template v-else-if="beatmap.mission">
                         <a :href="`/missions?id=${beatmap.mission.id}`">{{ beatmap.mission.name }}</a>
-                        <span v-if="isWinner" class="text-success ms-1" :class="{ 'opacity-75': beatmap.isLame }">
-                            {{ beatmap.isLame ? '(winner but really lame)' : '(winner)' }}
+                        <span v-if="isWinner" class="text-success ms-1">
+                            <span v-if="beatmap.mission.name == 'Momentum'">{{ beatmap.isMomentumTeamBeatmap ? `(winner for TEAM ${beatmap.host.momentumTeamRole?.toUpperCase()})` : `(winner as ${beatmap.host.momentumStarterRole?.toUpperCase()})` }}</span>
+                            <span v-else>(winner)</span>
                         </span>
                         <span v-if="isInvalid" class="text-danger ms-1">
                             (invalid)
