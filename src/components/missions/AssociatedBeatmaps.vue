@@ -102,7 +102,7 @@
                 </span>
                 <!-- publicly display as winner -->
                 <span v-if="!isAdminPage && isWinningBeatmap(map.id)" class="text-success small ms-1">
-                        <span v-if="mission.name == 'Momentum'">{{ map.isMomentumTeamBeatmap ? `(winner for TEAM ${map.host.momentumTeamRole?.toUpperCase()})` : `(winner as ${map.host.momentumStarterRole?.toUpperCase()})` }}</span>
+                        <span v-if="mission.name == 'Momentum'">{{ map.isMomentumTeamBeatmap ? `(TEAM ${map.host.momentumTeamRole?.toUpperCase()})` : `(winner as ${map.host.momentumStarterRole?.toUpperCase()})` }}</span>
                         <span v-else>(winner)</span>
                 </span>
                 <span v-if="!isAdminPage && isInvalidBeatmap(map.id)" class="text-danger small">

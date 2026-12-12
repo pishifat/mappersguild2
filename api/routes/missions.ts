@@ -873,6 +873,8 @@ missionsRouter.post('/removeSongShowcaseMapper/:artistId/:songId', async (req, r
 
 /* POST submit secret for momentum priority quest */
 missionsRouter.post('/:missionId/submitSecret', async (req, res) => {
+    return res.json({ text: 'MG output is temporarily unavailable.', type: 'secondary' });
+
     const userInput: string = (req.body.userInput || '').toLowerCase().trim();
     const user: User = await UserModel.findById(req.session.mongoId).orFail();
     const userRole = user.momentumStarterRole;
