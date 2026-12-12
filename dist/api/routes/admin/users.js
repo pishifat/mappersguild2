@@ -94,6 +94,12 @@ adminUsersRouter.post('/:id/updateMomentumStarterRole', async (req, res) => {
     await user_1.UserModel.findByIdAndUpdate(req.params.id, { momentumStarterRole }).orFail();
     res.json({ momentumStarterRole });
 });
+/* POST update momentumTeamRole */
+adminUsersRouter.post('/:id/updateMomentumTeamRole', async (req, res) => {
+    const momentumTeamRole = req.body.momentumTeamRole || null;
+    await user_1.UserModel.findByIdAndUpdate(req.params.id, { momentumTeamRole }).orFail();
+    res.json({ momentumTeamRole });
+});
 /* POST reset hasMerchAccess */
 adminUsersRouter.post('/resetMerchUsers', async (req, res) => {
     const osuIdInput = req.body.osuIdInput;

@@ -178,6 +178,8 @@ async function setBeatmapStatusRanked(id, bmInfo, token) {
     // set length (for task points calculation) and ranked date (for quest points calculation) according to osu! db
     beatmap.length = getLongestBeatmapLength(bmInfo.beatmaps);
     beatmap.rankedDate = bmInfo.ranked_date;
+    // total star rating of all difficulties (for momentum priority quest)
+    beatmap.totalStars = bmInfo.beatmaps.reduce((sum, difficulty) => sum + difficulty.difficulty_rating, 0);
     await beatmap.save();
     // calculate points for modders
     for (const modder of beatmap.modders) {
